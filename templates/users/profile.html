@@ -1,0 +1,220 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Профиль пользователя{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="h3 mb-0">Профиль пользователя</h1>
+        <p class="text-muted">Информация о вашем аккаунте</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-person-circle text-primary"></i> Личная информация
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Имя пользователя</label>
+                        <p class="form-control-plaintext">{{ user.username }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Email</label>
+                        <p class="form-control-plaintext">{{ user.email|default:"Не указан" }}</p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Имя</label>
+                        <p class="form-control-plaintext">{{ user.first_name|default:"Не указано" }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Фамилия</label>
+                        <p class="form-control-plaintext">{{ user.last_name|default:"Не указана" }}</p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Телефон</label>
+                        <p class="form-control-plaintext">{{ user.phone|default:"Не указан" }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Роль</label>
+                        <p class="form-control-plaintext">
+                            <span class="badge bg-{% if user.is_admin %}primary{% else %}secondary{% endif %}">
+                                {{ user.get_role_display }}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Отдел</label>
+                        <p class="form-control-plaintext">{{ user.department|default:"Не указан" }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Должность</label>
+                        <p class="form-control-plaintext">{{ user.position|default:"Не указана" }}</p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Дата регистрации</label>
+                        <p class="form-control-plaintext">{{ user.date_joined|date:"d.m.Y H:i" }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Последний вход</label>
+                        <p class="form-control-plaintext">{{ user.last_login|date:"d.m.Y H:i"|default:"Никогда" }}</p>
+                    </div>
+                </div>
+                
+                <div class="d-flex justify-content-end mt-3">
+                    <a href="{% url 'users:profile_edit' %}" class="btn btn-primary">
+                        <i class="bi bi-pencil"></i> Редактировать профиль
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Статистика пользователя -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-graph-up text-success"></i> Статистика
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <div class="border rounded p-3">
+                            <h4 class="text-primary mb-1">{{ user.created_journals.count }}</h4>
+                            <small class="text-muted">Созданных журналов</small>
+                        </div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="border rounded p-3">
+                            <h4 class="text-success mb-1">{{ user.created_entries.count }}</h4>
+                            <small class="text-muted">Созданных записей</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <div class="border rounded p-3">
+                            <h4 class="text-info mb-1">{{ user.journals_can_fill.count }}</h4>
+                            <small class="text-muted">Доступно для заполнения</small>
+                        </div>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <div class="border rounded p-3">
+                            <h4 class="text-warning mb-1">{{ user.journals_can_view.count }}</h4>
+                            <small class="text-muted">Доступно для просмотра</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Быстрые действия -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-lightning text-warning"></i> Быстрые действия
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'users:dashboard' %}" class="btn btn-outline-primary">
+                        <i class="bi bi-house"></i> Личный кабинет
+                    </a>
+                    <a href="{% url 'journals:journal_list' %}" class="btn btn-outline-success">
+                        <i class="bi bi-journal-text"></i> Все журналы
+                    </a>
+                    {% if user.is_admin %}
+                    <a href="{% url 'users:user_list' %}" class="btn btn-outline-info">
+                        <i class="bi bi-people"></i> Управление пользователями
+                    </a>
+                    <a href="{% url 'admin:index' %}" class="btn btn-outline-secondary" target="_blank">
+                        <i class="bi bi-gear"></i> Админка
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Последние действия -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-clock-history text-info"></i> Последние действия
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if user.created_entries.all %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Журнал</th>
+                                <th>Действие</th>
+                                <th>Детали</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for entry in user.created_entries.all|slice:":10" %}
+                            <tr>
+                                <td>
+                                    <small class="text-muted">
+                                        {{ entry.created_at|date:"d.m.Y" }}<br>
+                                        {{ entry.created_at|date:"H:i" }}
+                                    </small>
+                                </td>
+                                <td>
+                                    <strong>{{ entry.journal.name }}</strong>
+                                </td>
+                                <td>
+                                    <span class="badge bg-success">Создана запись</span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'journals:entry_detail' entry.id %}" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-eye"></i> Просмотр
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-clock-history text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="mt-2 text-muted">Действий пока нет</h6>
+                    <p class="text-muted small">Начните работать с журналами, чтобы увидеть историю действий</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

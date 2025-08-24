@@ -1,0 +1,336 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Запись в журнале{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'journals:journal_list' %}">Журналы</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'journals:journal_detail' journal.id %}">{{ journal.name }}</a></li>
+                <li class="breadcrumb-item active">Запись #{{ entry.id }}</li>
+            </ol>
+        </nav>
+        
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h1 class="h3 mb-0">Запись в журнале</h1>
+                <p class="text-muted">
+                    Журнал: <strong>{{ journal.name }}</strong> | 
+                    Создатель: <strong>{{ entry.created_by.get_full_name_or_username }}</strong>
+                </p>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <a href="{% url 'journals:journal_detail' journal.id %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> К журналу
+                </a>
+                <div class="dropdown">
+                    <button class="btn btn-outline-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-three-dots"></i> Действия
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="window.print()">
+                            <i class="bi bi-printer"></i> Печать
+                        </a></li>
+                        <li><a class="dropdown-item" href="#" onclick="copyToClipboard(window.location.href)">
+                            <i class="bi bi-link-45deg"></i> Копировать ссылку
+                        </a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Основная информация о записи -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-info-circle text-primary"></i> Информация о записи
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">ID записи</label>
+                        <p class="form-control-plaintext">#{{ entry.id }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Статус</label>
+                        <p class="form-control-plaintext">
+                            <span class="badge bg-success">Активна</span>
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Дата создания</label>
+                        <p class="form-control-plaintext">{{ entry.created_at|date:"d.m.Y H:i" }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Последнее обновление</label>
+                        <p class="form-control-plaintext">{{ entry.updated_at|date:"d.m.Y H:i" }}</p>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Создатель</label>
+                        <p class="form-control-plaintext">{{ entry.created_by.get_full_name_or_username }}</p>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label text-muted">Отдел</label>
+                        <p class="form-control-plaintext">{{ entry.created_by.department|default:"Не указан" }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Значения полей -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-ul text-success"></i> Заполненные поля
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if field_values %}
+                <div class="row">
+                    {% for field_value in field_values %}
+                    <div class="col-12 mb-4">
+                        <div class="border rounded p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="mb-0">{{ field_value.field.name }}</h6>
+                                <div>
+                                    <span class="badge bg-secondary">{{ field_value.field.get_field_type_display }}</span>
+                                    {% if field_value.field.is_required %}
+                                    <span class="badge bg-danger">Обязательное</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            
+                            {% if field_value.field.help_text %}
+                            <p class="text-muted small mb-2">{{ field_value.field.help_text }}</p>
+                            {% endif %}
+                            
+                            <div class="field-value">
+                                {% if field_value.field.field_type == 'file' and field_value.file %}
+                                <div class="file-preview">
+                                    <div class="alert alert-info">
+                                        <i class="bi bi-file-earmark"></i>
+                                        <strong>{{ field_value.file.name }}</strong>
+                                        <br>
+                                        <small class="text-muted">
+                                            Размер: {{ field_value.file.size|filesizeformat }} | 
+                                            Тип: {{ field_value.file.name|slice:"-4:"|upper }}
+                                        </small>
+                                    </div>
+                                    <a href="{{ field_value.file.url }}" target="_blank" class="btn btn-primary btn-sm">
+                                        <i class="bi bi-download"></i> Скачать файл
+                                    </a>
+                                </div>
+                                {% elif field_value.field.field_type == 'checkbox' %}
+                                <div class="checkbox-value">
+                                    {% if field_value.value == 'true' %}
+                                    <span class="badge bg-success">Да</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">Нет</span>
+                                    {% endif %}
+                                </div>
+                                {% elif field_value.field.field_type == 'date' %}
+                                <div class="date-value">
+                                    <strong>{{ field_value.get_display_value }}</strong>
+                                </div>
+                                {% elif field_value.field.field_type == 'datetime' %}
+                                <div class="datetime-value">
+                                    <strong>{{ field_value.get_display_value }}</strong>
+                                </div>
+                                {% elif field_value.field.field_type == 'textarea' %}
+                                <div class="textarea-value">
+                                    <div class="border rounded p-3 bg-light">
+                                        {{ field_value.value|linebreaks }}
+                                    </div>
+                                </div>
+                                {% else %}
+                                <div class="text-value">
+                                    <strong>{{ field_value.value|default:"Не заполнено" }}</strong>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-list-ul text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="mt-2 text-muted">Поля не заполнены</h6>
+                    <p class="text-muted small">В этой записи нет заполненных полей</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Информация о журнале -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-journal-text text-info"></i> О журнале
+                </h5>
+            </div>
+            <div class="card-body">
+                <h6>{{ journal.name }}</h6>
+                {% if journal.description %}
+                <p class="text-muted small">{{ journal.description }}</p>
+                {% endif %}
+                
+                <div class="row text-center">
+                    <div class="col-6">
+                        <small class="text-muted d-block">Полей</small>
+                        <strong>{{ journal.get_fields_count }}</strong>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted d-block">Записей</small>
+                        <strong>{{ journal.get_entries_count }}</strong>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="d-grid">
+                    <a href="{% url 'journals:journal_detail' journal.id %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-eye"></i> Просмотреть все записи
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Информация о создателе -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-person text-warning"></i> О создателе
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <i class="bi bi-person-circle text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="mt-2">{{ entry.created_by.get_full_name_or_username }}</h6>
+                </div>
+                
+                <div class="row">
+                    <div class="col-6">
+                        <small class="text-muted d-block">Отдел</small>
+                        <strong>{{ entry.created_by.department|default:"Не указан" }}</strong>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted d-block">Должность</small>
+                        <strong>{{ entry.created_by.position|default:"Не указана" }}</strong>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <div class="d-grid">
+                    <a href="{% url 'users:user_detail' entry.created_by.id %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-person"></i> Профиль пользователя
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Быстрые действия -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-lightning text-success"></i> Быстрые действия
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'journals:entry_create' journal.id %}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle"></i> Создать новую запись
+                    </a>
+                    <a href="{% url 'journals:export_entries' journal.id %}" class="btn btn-outline-success">
+                        <i class="bi bi-download"></i> Экспорт журнала
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Функция для копирования в буфер обмена
+function copyToClipboard(text) {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Ссылка скопирована в буфер обмена', 'success');
+        }).catch(() => {
+            showToast('Ошибка копирования', 'error');
+        });
+    } else {
+        // Fallback для старых браузеров
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+        showToast('Ссылка скопирована в буфер обмена', 'success');
+    }
+}
+
+// Функция для показа уведомлений
+function showToast(message, type = 'info') {
+    const toastContainer = document.getElementById('toast-container') || createToastContainer();
+    
+    const toast = document.createElement('div');
+    toast.className = `toast align-items-center text-white bg-${type} border-0`;
+    toast.setAttribute('role', 'alert');
+    toast.setAttribute('aria-live', 'assertive');
+    toast.setAttribute('aria-atomic', 'true');
+    
+    toast.innerHTML = `
+        <div class="d-flex">
+            <div class="toast-body">
+                ${message}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    `;
+    
+    toastContainer.appendChild(toast);
+    
+    const bsToast = new bootstrap.Toast(toast);
+    bsToast.show();
+    
+    // Удаление toast после скрытия
+    toast.addEventListener('hidden.bs.toast', () => {
+        toast.remove();
+    });
+}
+
+// Создание контейнера для toast уведомлений
+function createToastContainer() {
+    const container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container position-fixed top-0 end-0 p-3';
+    container.style.zIndex = '9999';
+    document.body.appendChild(container);
+    return container;
+}
+</script>
+{% endblock %}

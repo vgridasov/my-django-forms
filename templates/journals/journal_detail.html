@@ -1,0 +1,289 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}{{ journal.name }}{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'journals:journal_list' %}">Журналы</a></li>
+                <li class="breadcrumb-item active">{{ journal.name }}</li>
+            </ol>
+        </nav>
+        
+        <div class="d-flex justify-content-between align-items-start">
+            <div>
+                <h1 class="h3 mb-0">{{ journal.name }}</h1>
+                {% if journal.description %}
+                <p class="text-muted mb-2">{{ journal.description }}</p>
+                {% endif %}
+                <div class="d-flex gap-3 text-muted small">
+                    <span><i class="bi bi-person"></i> {{ journal.created_by.get_full_name_or_username }}</span>
+                    <span><i class="bi bi-calendar"></i> {{ journal.created_at|date:"d.m.Y H:i" }}</span>
+                    <span><i class="bi bi-list-ul"></i> {{ journal.get_fields_count }} полей</span>
+                    <span><i class="bi bi-list-check"></i> {{ journal.get_entries_count }} записей</span>
+                </div>
+            </div>
+            
+            <div class="d-flex gap-2">
+                {% if can_fill %}
+                <a href="{% url 'journals:entry_create' journal.id %}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle"></i> Добавить запись
+                </a>
+                {% endif %}
+                
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-three-dots"></i> Действия
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="{% url 'journals:export_entries' journal.id %}?format=xlsx">
+                            <i class="bi bi-file-earmark-excel"></i> Экспорт в Excel
+                        </a></li>
+                        <li><a class="dropdown-item" href="{% url 'journals:export_entries' journal.id %}?format=csv">
+                            <i class="bi bi-file-earmark-text"></i> Экспорт в CSV
+                        </a></li>
+                        {% if can_edit %}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{% url 'journals:journal_edit' journal.id %}">
+                            <i class="bi bi-pencil"></i> Редактировать журнал
+                        </a></li>
+                        <li><a class="dropdown-item text-danger" href="{% url 'journals:journal_delete' journal.id %}">
+                            <i class="bi bi-trash"></i> Удалить журнал
+                        </a></li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- Информация о журнале -->
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-info-circle text-info"></i> Информация о журнале
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Статус:</strong> 
+                            {% if journal.is_active %}
+                            <span class="badge bg-success">Активен</span>
+                            {% else %}
+                            <span class="badge bg-warning text-dark">Неактивен</span>
+                            {% endif %}
+                        </p>
+                        <p><strong>Создатель:</strong> {{ journal.created_by.get_full_name_or_username }}</p>
+                        <p><strong>Дата создания:</strong> {{ journal.created_at|date:"d.m.Y H:i" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Пользователи с правом заполнения:</strong> {{ journal.users_can_fill.count }}</p>
+                        <p><strong>Пользователи с правом просмотра:</strong> {{ journal.users_can_view.count }}</p>
+                        <p><strong>Последнее обновление:</strong> {{ journal.updated_at|date:"d.m.Y H:i" }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-ul text-primary"></i> Поля формы
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if fields %}
+                <div class="list-group list-group-flush">
+                    {% for field in fields %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                        <div>
+                            <strong>{{ field.name }}</strong>
+                            <br>
+                            <small class="text-muted">{{ field.get_field_type_display }}</small>
+                        </div>
+                        <div class="text-end">
+                            {% if field.is_required %}
+                            <span class="badge bg-danger">Обязательное</span>
+                            {% endif %}
+                            <br>
+                            <small class="text-muted">#{{ field.order }}</small>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center">Поля не добавлены</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Поиск и фильтры для записей -->
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" name="search" class="form-control search-input" 
+                       placeholder="Поиск по пользователю..." 
+                       value="{{ search_query }}">
+            </div>
+            <div class="col-md-3">
+                <input type="date" name="date_from" class="form-control" 
+                       placeholder="Дата с" value="{{ date_from }}">
+            </div>
+            <div class="col-md-3">
+                <input type="date" name="date_to" class="form-control" 
+                       placeholder="Дата по" value="{{ date_to }}">
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-outline-primary w-100">
+                    <i class="bi bi-search"></i> Поиск
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Записи журнала -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="bi bi-list-check text-success"></i> Записи журнала
+        </h5>
+    </div>
+    <div class="card-body">
+        {% if page_obj %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Дата создания</th>
+                        <th>Создатель</th>
+                        {% for field in fields %}
+                        <th>{{ field.name }}</th>
+                        {% endfor %}
+                        <th>Действия</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in page_obj %}
+                    <tr>
+                        <td>
+                            <small class="text-muted">
+                                {{ entry.created_at|date:"d.m.Y" }}<br>
+                                {{ entry.created_at|date:"H:i" }}
+                            </small>
+                        </td>
+                        <td>
+                            <strong>{{ entry.created_by.get_full_name_or_username }}</strong>
+                        </td>
+                        {% for field in fields %}
+                        <td>
+                            {% for field_value in entry.field_values.all %}
+                                {% if field_value.field == field %}
+                                    {% if field.field_type == 'file' and field_value.file %}
+                                        <a href="{{ field_value.file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-download"></i> Скачать
+                                        </a>
+                                    {% else %}
+                                        {{ field_value.get_display_value|truncatechars:30 }}
+                                    {% endif %}
+                                {% endif %}
+                            {% endfor %}
+                        </td>
+                        {% endfor %}
+                        <td>
+                            <a href="{% url 'journals:entry_detail' entry.id %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-eye"></i> Просмотр
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Пагинация -->
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="Навигация по записям">
+            <ul class="pagination justify-content-center">
+                {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">
+                        <i class="bi bi-chevron-double-left"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% for num in page_obj.paginator.page_range %}
+                    {% if page_obj.number == num %}
+                    <li class="page-item active">
+                        <span class="page-link">{{ num }}</span>
+                    </li>
+                    {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">{{ num }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">
+                        <i class="bi bi-chevron-double-right"></i>
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        
+        {% else %}
+        <!-- Пустое состояние -->
+        <div class="empty-state">
+            <i class="bi bi-list-check text-muted" style="font-size: 4rem;"></i>
+            <h4 class="mt-3 text-muted">Записи не найдены</h4>
+            <p class="text-muted">
+                {% if search_query or date_from or date_to %}
+                    По вашему запросу ничего не найдено. Попробуйте изменить параметры поиска.
+                {% else %}
+                    {% if can_fill %}
+                        В этом журнале пока нет записей. Создайте первую запись!
+                    {% else %}
+                        В этом журнале пока нет записей.
+                    {% endif %}
+                {% endif %}
+            </p>
+            
+            {% if can_fill and not search_query and not date_from and not date_to %}
+            <a href="{% url 'journals:entry_create' journal.id %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Создать первую запись
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

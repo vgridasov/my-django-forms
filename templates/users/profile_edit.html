@@ -1,0 +1,182 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}Редактирование профиля{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'users:profile' %}">Профиль</a></li>
+                <li class="breadcrumb-item active">Редактирование</li>
+            </ol>
+        </nav>
+        <h1 class="h3 mb-0">Редактирование профиля</h1>
+        <p class="text-muted">Обновите информацию о себе</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-person-gear text-primary"></i> Личная информация
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            {{ form.first_name|as_crispy_field }}
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.last_name|as_crispy_field }}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            {{ form.email|as_crispy_field }}
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.phone|as_crispy_field }}
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            {{ form.department|as_crispy_field }}
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.position|as_crispy_field }}
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <a href="{% url 'users:profile' %}" class="btn btn-outline-secondary me-md-2">
+                            <i class="bi bi-arrow-left"></i> Отмена
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Сохранить изменения
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Информация о безопасности -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-shield-lock text-warning"></i> Безопасность
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle"></i>
+                    <strong>Важно:</strong> Для изменения пароля обратитесь к администратору системы.
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Имя пользователя:</strong> {{ user.username }}</p>
+                        <p><strong>Роль:</strong> 
+                            <span class="badge bg-{% if user.is_admin %}primary{% else %}secondary{% endif %}">
+                                {{ user.get_role_display }}
+                            </span>
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Дата регистрации:</strong> {{ user.date_joined|date:"d.m.Y" }}</p>
+                        <p><strong>Последний вход:</strong> {{ user.last_login|date:"d.m.Y H:i"|default:"Никогда" }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Валидация формы на стороне клиента
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.querySelector('.needs-validation');
+    
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+    
+    // Автоматическое сохранение черновика
+    const inputs = form.querySelectorAll('input, textarea');
+    inputs.forEach(input => {
+        input.addEventListener('change', function() {
+            const formData = {};
+            inputs.forEach(inp => {
+                formData[inp.name] = inp.value;
+            });
+            
+            localStorage.setItem('profile_draft', JSON.stringify({
+                data: formData,
+                timestamp: Date.now()
+            }));
+        });
+    });
+    
+    // Восстановление черновика
+    const draft = localStorage.getItem('profile_draft');
+    if (draft) {
+        const data = JSON.parse(draft);
+        const now = Date.now();
+        const oneHour = 60 * 60 * 1000;
+        
+        if (now - data.timestamp < oneHour) {
+            if (confirm('Найден черновик профиля. Восстановить?')) {
+                const formData = data.data;
+                inputs.forEach(input => {
+                    if (formData.hasOwnProperty(input.name)) {
+                        input.value = formData[input.name];
+                    }
+                });
+            }
+        }
+        localStorage.removeItem('profile_draft');
+    }
+    
+    // Подтверждение перед отправкой
+    form.addEventListener('submit', function(event) {
+        const requiredFields = form.querySelectorAll('[required]');
+        let isValid = true;
+        
+        requiredFields.forEach(field => {
+            if (!field.value.trim()) {
+                isValid = false;
+                field.classList.add('is-invalid');
+            } else {
+                field.classList.remove('is-invalid');
+            }
+        });
+        
+        if (!isValid) {
+            event.preventDefault();
+            alert('Пожалуйста, заполните все обязательные поля.');
+            return false;
+        }
+        
+        // Очистка черновика после успешной отправки
+        localStorage.removeItem('profile_draft');
+    });
+});
+</script>
+{% endblock %}

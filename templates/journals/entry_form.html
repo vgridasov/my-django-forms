@@ -1,0 +1,236 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'journals:journal_list' %}">Журналы</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'journals:journal_detail' journal.id %}">{{ journal.name }}</a></li>
+                <li class="breadcrumb-item active">Новая запись</li>
+            </ol>
+        </nav>
+        <h1 class="h3 mb-0">{{ title }}</h1>
+        <p class="text-muted">Заполните форму для создания новой записи</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-journal-text text-primary"></i> {{ journal.name }}
+                </h5>
+                {% if journal.description %}
+                <p class="text-muted mb-0 small">{{ journal.description }}</p>
+                {% endif %}
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label for="{{ field.id_for_label }}" class="form-label">
+                            {{ field.label }}
+                            {% if field.field.required %}
+                            <span class="text-danger">*</span>
+                            {% endif %}
+                        </label>
+                        
+                        {{ field }}
+                        
+                        {% if field.help_text %}
+                        <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        
+                        {% if field.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in field.errors %}
+                            {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <a href="{% url 'journals:journal_detail' journal.id %}" class="btn btn-outline-secondary me-md-2">
+                            <i class="bi bi-arrow-left"></i> Отмена
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> Создать запись
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Информация о полях -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-info-circle text-info"></i> Информация о полях
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    {% for field in journal.fields.all %}
+                    <div class="col-md-6 mb-3">
+                        <div class="border rounded p-3">
+                            <h6 class="mb-2">
+                                {{ field.name }}
+                                {% if field.is_required %}
+                                <span class="badge bg-danger">Обязательное</span>
+                                {% endif %}
+                            </h6>
+                            <p class="text-muted small mb-2">
+                                <strong>Тип:</strong> {{ field.get_field_type_display }}
+                            </p>
+                            {% if field.help_text %}
+                            <p class="text-muted small mb-0">{{ field.help_text }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Валидация формы на стороне клиента
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.querySelector('.needs-validation');
+    
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+    
+    // Автоматическое сохранение черновика
+    const inputs = form.querySelectorAll('input, textarea, select');
+    inputs.forEach(input => {
+        input.addEventListener('change', function() {
+            const formData = {};
+            inputs.forEach(inp => {
+                if (inp.type === 'file') {
+                    formData[inp.name] = inp.files.length > 0 ? inp.files[0].name : '';
+                } else if (inp.type === 'checkbox') {
+                    formData[inp.name] = inp.checked;
+                } else {
+                    formData[inp.name] = inp.value;
+                }
+            });
+            
+            localStorage.setItem('entry_draft_{{ journal.id }}', JSON.stringify({
+                data: formData,
+                timestamp: Date.now()
+            }));
+        });
+    });
+    
+    // Восстановление черновика
+    const draftKey = 'entry_draft_{{ journal.id }}';
+    const draft = localStorage.getItem(draftKey);
+    if (draft) {
+        const data = JSON.parse(draft);
+        const now = Date.now();
+        const oneHour = 60 * 60 * 1000;
+        
+        if (now - data.timestamp < oneHour) {
+            if (confirm('Найден черновик записи. Восстановить?')) {
+                const formData = data.data;
+                inputs.forEach(input => {
+                    if (formData.hasOwnProperty(input.name)) {
+                        if (input.type === 'checkbox') {
+                            input.checked = formData[input.name];
+                        } else if (input.type !== 'file') {
+                            input.value = formData[input.name];
+                        }
+                    }
+                });
+            }
+        }
+        localStorage.removeItem(draftKey);
+    }
+    
+    // Предварительный просмотр файлов
+    const fileInputs = form.querySelectorAll('input[type="file"]');
+    fileInputs.forEach(input => {
+        input.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                // Создаем элемент для предварительного просмотра
+                let preview = this.parentNode.querySelector('.file-preview');
+                if (!preview) {
+                    preview = document.createElement('div');
+                    preview.className = 'file-preview mt-2';
+                    this.parentNode.appendChild(preview);
+                }
+                
+                preview.innerHTML = `
+                    <div class="alert alert-info alert-sm">
+                        <i class="bi bi-file-earmark"></i> 
+                        <strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)
+                    </div>
+                `;
+            }
+        });
+    });
+    
+    // Подтверждение перед отправкой
+    form.addEventListener('submit', function(event) {
+        const requiredFields = form.querySelectorAll('[required]');
+        let isValid = true;
+        
+        requiredFields.forEach(field => {
+            if (field.type === 'checkbox') {
+                if (!field.checked) {
+                    isValid = false;
+                    field.classList.add('is-invalid');
+                } else {
+                    field.classList.remove('is-invalid');
+                }
+            } else if (field.type === 'file') {
+                if (!field.files || field.files.length === 0) {
+                    isValid = false;
+                    field.classList.add('is-invalid');
+                } else {
+                    field.classList.remove('is-invalid');
+                }
+            } else {
+                if (!field.value.trim()) {
+                    isValid = false;
+                    field.classList.add('is-invalid');
+                } else {
+                    field.classList.remove('is-invalid');
+                }
+            }
+        });
+        
+        if (!isValid) {
+            event.preventDefault();
+            alert('Пожалуйста, заполните все обязательные поля.');
+            return false;
+        }
+        
+        // Очистка черновика после успешной отправки
+        localStorage.removeItem(draftKey);
+    });
+});
+</script>
+{% endblock %}

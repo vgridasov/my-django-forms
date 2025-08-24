@@ -1,0 +1,188 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}Журналы{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div>
+                <h1 class="h3 mb-0">Журналы</h1>
+                <p class="text-muted">Управление формами для заполнения</p>
+            </div>
+            {% if user.is_admin %}
+            <a href="{% url 'journals:journal_create' %}" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Создать журнал
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<!-- Поиск и фильтры -->
+<div class="search-filters">
+    <form method="get" class="row g-3">
+        <div class="col-md-6">
+            <input type="text" name="search" class="form-control search-input" 
+                   placeholder="Поиск по названию или описанию..." 
+                   value="{{ search_query }}">
+        </div>
+        <div class="col-md-3">
+            <select name="status" class="form-select">
+                <option value="">Все статусы</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Активные</option>
+                <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Неактивные</option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-outline-primary w-100">
+                <i class="bi bi-search"></i> Поиск
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Список журналов -->
+{% if page_obj %}
+<div class="row">
+    {% for journal in page_obj %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card h-100 {% if not journal.is_active %}border-warning{% endif %}">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title mb-0">{{ journal.name }}</h5>
+                    {% if not journal.is_active %}
+                    <span class="badge bg-warning text-dark">Неактивен</span>
+                    {% endif %}
+                </div>
+                
+                {% if journal.description %}
+                <p class="card-text text-muted">{{ journal.description|truncatewords:20 }}</p>
+                {% endif %}
+                
+                <div class="row text-center mb-3">
+                    <div class="col-6">
+                        <small class="text-muted d-block">Полей</small>
+                        <strong>{{ journal.get_fields_count }}</strong>
+                    </div>
+                    <div class="col-6">
+                        <small class="text-muted d-block">Записей</small>
+                        <strong>{{ journal.get_entries_count }}</strong>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <small class="text-muted">
+                        <i class="bi bi-person"></i> {{ journal.created_by.get_full_name_or_username }}
+                    </small>
+                    <br>
+                    <small class="text-muted">
+                        <i class="bi bi-calendar"></i> {{ journal.created_at|date:"d.m.Y" }}
+                    </small>
+                </div>
+            </div>
+            
+            <div class="card-footer bg-transparent">
+                <div class="d-grid gap-2">
+                    <a href="{% url 'journals:journal_detail' journal.id %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-eye"></i> Просмотреть
+                    </a>
+                    
+                    {% if journal.can_user_fill %}
+                    <a href="{% url 'journals:entry_create' journal.id %}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-circle"></i> Добавить запись
+                    </a>
+                    {% endif %}
+                    
+                    {% if user.is_admin or journal.created_by == user %}
+                    <div class="btn-group w-100" role="group">
+                        <a href="{% url 'journals:journal_edit' journal.id %}" class="btn btn-outline-secondary btn-sm">
+                            <i class="bi bi-pencil"></i> Редактировать
+                        </a>
+                        <button type="button" class="btn btn-outline-danger btn-sm" 
+                                data-confirm="Вы уверены, что хотите удалить журнал '{{ journal.name }}'?"
+                                onclick="if(confirm(this.getAttribute('data-confirm'))) window.location.href='{% url 'journals:journal_delete' journal.id %}'">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Пагинация -->
+{% if page_obj.has_other_pages %}
+<nav aria-label="Навигация по страницам">
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">
+                <i class="bi bi-chevron-double-left"></i>
+            </a>
+        </li>
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+        </li>
+        {% endif %}
+        
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <li class="page-item active">
+                <span class="page-link">{{ num }}</span>
+            </li>
+            {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ num }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">{{ num }}</a>
+            </li>
+            {% endif %}
+        {% endfor %}
+        
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </li>
+        <li class="page-item">
+            <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">
+                <i class="bi bi-chevron-double-right"></i>
+            </a>
+        </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+
+{% else %}
+<!-- Пустое состояние -->
+<div class="empty-state">
+    <i class="bi bi-journal-x" style="font-size: 4rem;"></i>
+    <h4 class="mt-3 text-muted">Журналы не найдены</h4>
+    <p class="text-muted">
+        {% if search_query or status_filter %}
+            По вашему запросу ничего не найдено. Попробуйте изменить параметры поиска.
+        {% else %}
+            {% if user.is_admin %}
+                Создайте первый журнал для начала работы.
+            {% else %}
+                Обратитесь к администратору для получения доступа к журналам.
+            {% endif %}
+        {% endif %}
+    </p>
+    
+    {% if user.is_admin and not search_query and not status_filter %}
+    <a href="{% url 'journals:journal_create' %}" class="btn btn-primary">
+        <i class="bi bi-plus-circle"></i> Создать первый журнал
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

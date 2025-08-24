@@ -1,0 +1,204 @@
+{% extends 'base/base.html' %}
+{% load static %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page_header %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'journals:journal_list' %}">Журналы</a></li>
+                <li class="breadcrumb-item active">{{ title }}</li>
+            </ol>
+        </nav>
+        <h1 class="h3 mb-0">{{ title }}</h1>
+        <p class="text-muted">Заполните форму для настройки журнала</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-body">
+                <form method="post" class="needs-validation" novalidate>
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-8">
+                            {{ form.name|as_crispy_field }}
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch mt-4 pt-3">
+                                {{ form.is_active }}
+                                <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                    Журнал активен
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    {{ form.description|as_crispy_field }}
+                    
+                    <hr class="my-4">
+                    
+                    <h5 class="mb-3">
+                        <i class="bi bi-people text-primary"></i> Права доступа
+                    </h5>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            {{ form.users_can_fill|as_crispy_field }}
+                            <small class="text-muted">
+                                Пользователи, которые могут заполнять журнал
+                            </small>
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.users_can_view|as_crispy_field }}
+                            <small class="text-muted">
+                                Пользователи, которые могут просматривать записи
+                            </small>
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <a href="{% url 'journals:journal_list' %}" class="btn btn-outline-secondary me-md-2">
+                            <i class="bi bi-arrow-left"></i> Отмена
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> 
+                            {% if journal %}Сохранить изменения{% else %}Создать журнал{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        {% if journal %}
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-ul text-info"></i> Поля журнала
+                </h5>
+            </div>
+            <div class="card-body">
+                {% if journal.fields.all %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Название</th>
+                                <th>Тип</th>
+                                <th>Обязательное</th>
+                                <th>Порядок</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for field in journal.fields.all %}
+                            <tr>
+                                <td>
+                                    <strong>{{ field.name }}</strong>
+                                    {% if field.help_text %}
+                                    <br><small class="text-muted">{{ field.help_text }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ field.get_field_type_display }}</span>
+                                </td>
+                                <td>
+                                    {% if field.is_required %}
+                                    <i class="bi bi-check-circle text-success"></i>
+                                    {% else %}
+                                    <i class="bi bi-x-circle text-muted"></i>
+                                    {% endif %}
+                                </td>
+                                <td>{{ field.order }}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm" role="group">
+                                        <button type="button" class="btn btn-outline-primary btn-sm" 
+                                                data-bs-toggle="tooltip" title="Редактировать поле">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger btn-sm" 
+                                                data-bs-toggle="tooltip" title="Удалить поле"
+                                                onclick="if(confirm('Удалить поле \"{{ field.name }}\"?')) this.closest('tr').remove()">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4">
+                    <i class="bi bi-list-ul text-muted" style="font-size: 3rem;"></i>
+                    <h6 class="mt-2 text-muted">Поля не добавлены</h6>
+                    <p class="text-muted small">
+                        После создания журнала вы сможете добавить поля формы через админку
+                    </p>
+                </div>
+                {% endif %}
+                
+                <div class="text-center mt-3">
+                    <a href="{% url 'admin:journals_formfield_add' %}?journal={{ journal.id }}" 
+                       class="btn btn-outline-primary btn-sm" target="_blank">
+                        <i class="bi bi-plus-circle"></i> Добавить поле
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Валидация формы на стороне клиента
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.querySelector('.needs-validation');
+    
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+        }
+        form.classList.add('was-validated');
+    });
+    
+    // Автоматическое сохранение черновика
+    const inputs = form.querySelectorAll('input, textarea, select');
+    inputs.forEach(input => {
+        input.addEventListener('change', function() {
+            localStorage.setItem('journal_draft', JSON.stringify({
+                name: form.querySelector('[name="name"]').value,
+                description: form.querySelector('[name="description"]').value,
+                timestamp: Date.now()
+            }));
+        });
+    });
+    
+    // Восстановление черновика
+    const draft = localStorage.getItem('journal_draft');
+    if (draft) {
+        const data = JSON.parse(draft);
+        const now = Date.now();
+        const oneHour = 60 * 60 * 1000;
+        
+        if (now - data.timestamp < oneHour) {
+            if (confirm('Найден черновик. Восстановить?')) {
+                form.querySelector('[name="name"]').value = data.name || '';
+                form.querySelector('[name="description"]').value = data.description || '';
+            }
+        }
+        localStorage.removeItem('journal_draft');
+    }
+});
+</script>
+{% endblock %}
