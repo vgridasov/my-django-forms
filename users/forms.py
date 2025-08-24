@@ -9,13 +9,11 @@ class CustomUserCreationForm(UserCreationForm):
     
     class Meta(UserCreationForm.Meta):
         model = CustomUser
-        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'department', 'position', 'role')
+        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'department', 'position')
         
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Делаем роль обязательной только для администраторов
-        if not kwargs.get('instance') or not kwargs['instance'].is_admin():
-            self.fields['role'].required = False
+        # Роль может назначать только администратор, убираем из публичной формы регистрации
 
 
 class CustomUserChangeForm(UserChangeForm):
@@ -56,6 +54,14 @@ class CustomUserLoginForm(forms.Form):
                 raise forms.ValidationError('Пользователь заблокирован')
         
         return self.cleaned_data
+
+
+class AdminUserCreationForm(UserCreationForm):
+    """Форма создания пользователя для администраторов"""
+    
+    class Meta(UserCreationForm.Meta):
+        model = CustomUser
+        fields = ('username', 'email', 'first_name', 'last_name', 'phone', 'department', 'position', 'role')
 
 
 class ProfileUpdateForm(forms.ModelForm):

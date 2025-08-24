@@ -8,6 +8,7 @@ from django.urls import reverse_lazy
 from django.db.models import Q
 from .forms import CustomUserCreationForm, CustomUserLoginForm, ProfileUpdateForm
 from .models import CustomUser
+from .decorators import admin_required
 from journals.models import Journal
 
 
@@ -114,12 +115,9 @@ class ProfileUpdateView(LoginRequiredMixin, UpdateView):
         return super().form_valid(form)
 
 
-@login_required
+@admin_required
 def user_list_view(request):
     """Представление списка пользователей (только для администраторов)"""
-    if not request.user.is_admin():
-        messages.error(request, 'У вас нет прав для просмотра списка пользователей.')
-        return redirect('users:dashboard')
     
     users = CustomUser.objects.filter(is_active=True).order_by('username')
     
@@ -148,12 +146,9 @@ def user_list_view(request):
     return render(request, 'users/user_list.html', context)
 
 
-@login_required
+@admin_required
 def user_detail_view(request, user_id):
     """Представление детальной информации о пользователе"""
-    if not request.user.is_admin():
-        messages.error(request, 'У вас нет прав для просмотра информации о пользователях.')
-        return redirect('users:dashboard')
     
     user = get_object_or_404(CustomUser, id=user_id, is_active=True)
     

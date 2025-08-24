@@ -54,11 +54,32 @@ class Journal(models.Model):
     
     def can_user_fill(self, user):
         """Проверяет, может ли пользователь заполнять журнал"""
-        return user in self.users_can_fill.all() or user.is_admin()
+        if not user.is_authenticated:
+            return False
+        return (user in self.users_can_fill.all() or 
+                user == self.created_by or 
+                user.is_admin())
     
     def can_user_view(self, user):
         """Проверяет, может ли пользователь просматривать журнал"""
-        return user in self.users_can_view.all() or user.is_admin()
+        if not user.is_authenticated:
+            return False
+        return (user in self.users_can_view.all() or 
+                user in self.users_can_fill.all() or
+                user == self.created_by or 
+                user.is_admin())
+    
+    def can_user_edit(self, user):
+        """Проверяет, может ли пользователь редактировать журнал"""
+        if not user.is_authenticated:
+            return False
+        return user == self.created_by or user.is_admin()
+    
+    def can_user_delete(self, user):
+        """Проверяет, может ли пользователь удалять журнал"""
+        if not user.is_authenticated:
+            return False
+        return user == self.created_by or user.is_admin()
 
 
 class FormField(models.Model):

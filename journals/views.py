@@ -13,6 +13,7 @@ from import_export.formats import base_formats
 from .models import Journal, FormField, JournalEntry, FieldValue
 from .forms import JournalForm, FormFieldForm, JournalEntryForm, FormFieldFormSet
 from users.models import CustomUser
+from users.decorators import admin_required, journal_access_required, entry_access_required
 
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -69,16 +70,11 @@ def journal_list_view(request):
     return render(request, 'journals/journal_list.html', context)
 
 
-@login_required
+@journal_access_required('view')
 def journal_detail_view(request, journal_id):
     """Представление детальной информации о журнале"""
     journal = get_object_or_404(Journal, id=journal_id)
     user = request.user
-    
-    # Проверяем права доступа
-    if not (journal.can_user_view(user) or journal.can_user_fill(user) or user.is_admin()):
-        messages.error(request, 'У вас нет прав для просмотра этого журнала.')
-        return redirect('journals:journal_list')
     
     # Получаем поля журнала
     fields = journal.fields.all().order_by('order')
@@ -123,12 +119,9 @@ def journal_detail_view(request, journal_id):
     return render(request, 'journals/journal_detail.html', context)
 
 
-@login_required
+@admin_required
 def journal_create_view(request):
     """Представление создания нового журнала"""
-    if not request.user.is_admin():
-        messages.error(request, 'У вас нет прав для создания журналов.')
-        return redirect('journals:journal_list')
     
     if request.method == 'POST':
         form = JournalForm(request.POST)
@@ -153,15 +146,11 @@ def journal_create_view(request):
     return render(request, 'journals/journal_form.html', context)
 
 
-@login_required
+@journal_access_required('edit')
 def journal_edit_view(request, journal_id):
     """Представление редактирования журнала"""
     journal = get_object_or_404(Journal, id=journal_id)
     user = request.user
-    
-    if not (user.is_admin() or journal.created_by == user):
-        messages.error(request, 'У вас нет прав для редактирования этого журнала.')
-        return redirect('journals:journal_detail', journal_id=journal.id)
     
     if request.method == 'POST':
         form = JournalForm(request.POST, instance=journal)
@@ -181,15 +170,11 @@ def journal_edit_view(request, journal_id):
     return render(request, 'journals/journal_form.html', context)
 
 
-@login_required
+@journal_access_required('delete')
 def journal_delete_view(request, journal_id):
     """Представление удаления журнала"""
     journal = get_object_or_404(Journal, id=journal_id)
     user = request.user
-    
-    if not (user.is_admin() or journal.created_by == user):
-        messages.error(request, 'У вас нет прав для удаления этого журнала.')
-        return redirect('journals:journal_detail', journal_id=journal.id)
     
     if request.method == 'POST':
         journal_name = journal.name
@@ -204,15 +189,11 @@ def journal_delete_view(request, journal_id):
     return render(request, 'journals/journal_confirm_delete.html', context)
 
 
-@login_required
+@journal_access_required('fill')
 def entry_create_view(request, journal_id):
     """Представление создания новой записи в журнале"""
     journal = get_object_or_404(Journal, id=journal_id)
     user = request.user
-    
-    if not journal.can_user_fill(user):
-        messages.error(request, 'У вас нет прав для заполнения этого журнала.')
-        return redirect('journals:journal_detail', journal_id=journal.id)
     
     if request.method == 'POST':
         form = JournalEntryForm(journal, request.POST, request.FILES)
@@ -238,16 +219,11 @@ def entry_create_view(request, journal_id):
     return render(request, 'journals/entry_form.html', context)
 
 
-@login_required
+@entry_access_required('view')
 def entry_detail_view(request, entry_id):
     """Представление детальной информации о записи"""
     entry = get_object_or_404(JournalEntry, id=entry_id)
     user = request.user
-    
-    # Проверяем права доступа
-    if not (entry.journal.can_user_view(user) or user.is_admin()):
-        messages.error(request, 'У вас нет прав для просмотра этой записи.')
-        return redirect('journals:journal_detail', journal_id=entry.journal.id)
     
     # Получаем значения полей
     field_values = entry.field_values.all().select_related('field').order_by('field__order')
@@ -261,15 +237,11 @@ def entry_detail_view(request, entry_id):
     return render(request, 'journals/entry_detail.html', context)
 
 
-@login_required
+@journal_access_required('view')
 def export_entries_view(request, journal_id):
     """Представление экспорта записей журнала"""
     journal = get_object_or_404(Journal, id=journal_id)
     user = request.user
-    
-    if not (journal.can_user_view(user) or user.is_admin()):
-        messages.error(request, 'У вас нет прав для экспорта записей этого журнала.')
-        return redirect('journals:journal_detail', journal_id=journal.id)
     
     format_type = request.GET.get('format', 'xlsx')
     
